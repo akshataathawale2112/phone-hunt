@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scandal Scavenger Hunt</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(217, 70, 239, 0.16), transparent 38%),
+        radial-gradient(circle at top left, rgba(244, 63, 94, 0.18), transparent 42%),
+        #0c0a0e;
+      min-height: 100vh;
+    }
+    .font-display {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+    .glass-card {
+      background: rgba(24, 19, 28, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+    }
+    .glass-card.is-found {
+      background: rgba(34, 21, 36, 0.9);
+      border-color: rgba(244, 114, 182, 0.42);
+      box-shadow: 0 8px 30px -12px rgba(244, 63, 94, 0.25);
+    }
+    .toast-enter {
+      animation: toastIn 0.22s ease-out forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="text-zinc-100 antialiased selection:bg-rose-500/40 selection:text-white">
+  <div class="mx-auto max-w-2xl px-4 pb-28 pt-8 sm:px-6 sm:pt-10">
+    <!-- Header -->
+    <header class="mb-6 text-center">
+      <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-rose-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest text-rose-300">
+        <span>Phone Scavenger Hunt</span>
+        <span class="h-1 w-1 rounded-full bg-rose-400"></span>
+        <span>15 Prompts</span>
+      </div>
+      <h1 class="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+        Caught on Your <span class="italic text-rose-400">Phone</span>
+      </h1>
+      <p class="mt-2 text-sm text-zinc-400 sm:text-base">
+        Find someone who matches each prompt, drop their name in, and copy your answers to share with the group.
+      </p>
+    </header>
+
+    <!-- Player & Progress Panel -->
+    <section class="glass-card sticky top-3 z-20 mb-6 rounded-2xl p-4 shadow-xl shadow-black/40 sm:p-5">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex-1">
+          <label for="playerName" class="mb-1 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+            Your Name
+          </label>
+          <input
+            id="playerName"
+            type="text"
+            placeholder="e.g., Priya"
+            class="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-500/20"
+          />
+        </div>
+        <div class="flex items-center justify-between gap-4 sm:flex-col sm:items-end sm:gap-1">
+          <div class="text-xs font-medium uppercase tracking-wider text-zinc-400">Score</div>
+          <div class="flex items-baseline gap-2">
+            <span id="scoreDisplay" class="text-2xl font-extrabold text-white">0</span>
+            <span class="text-xs text-zinc-400">pts</span>
+            <span class="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-rose-300">
+              <span id="foundCount">0</span>/15 found
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mt-3.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
+        <div
+          id="progressBar"
+          class="h-full w-0 rounded-full bg-gradient-to-r from-rose-500 via-fuchsia-500 to-amber-400 transition-all duration-300"
+        ></div>
+      </div>
+
+      <!-- Filters -->
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5" role="tablist" aria-label="Filter prompts">
+          <button
+            type="button"
+            data-filter="all"
+            class="filter-btn rounded-full bg-rose-500 px-3 py-1 text-xs font-semibold text-white transition"
+          >
+            All (15)
+          </button>
+          <button
+            type="button"
+            data-filter="remaining"
+            class="filter-btn rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-300 transition hover:bg-white/10"
+          >
+            Remaining (<span id="remainingBadge">15</span>)
+          </button>
+          <button
+            type="button"
+            data-filter="found"
+            class="filter-btn rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-300 transition hover:bg-white/10"
+          >
+            Found (<span id="foundBadge">0</span>)
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="openResetBtn"
+          class="rounded-full px-2.5 py-1 text-xs font-medium text-zinc-400 transition hover:bg-white/5 hover:text-rose-300"
+        >
+          Clear all
+        </button>
+      </div>
+    </section>
+
+    <!-- Prompts List -->
+    <main id="promptsList" class="space-y-3" aria-live="polite"></main>
+
+    <!-- Empty Filter State -->
+    <div id="emptyState" class="hidden glass-card mt-4 rounded-2xl p-8 text-center">
+      <p class="text-base font-semibold text-white">Nothing here yet</p>
+      <p id="emptyStateText" class="mt-1 text-sm text-zinc-400">
+        Start entering names to fill this list.
+      </p>
+    </div>
+  </div>
+
+  <!-- Sticky Bottom Action Bar -->
+  <div class="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#0c0a0e]/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3 sm:px-6">
+      <button
+        type="button"
+        id="copyResultsBtn"
+        class="flex-1 rounded-xl bg-gradient-to-r from-rose-500 to-fuchsia-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-rose-900/40 transition hover:brightness-110 active:scale-[0.99]"
+      >
+        Copy Results for Group Chat
+      </button>
+      <button
+        type="button"
+        id="summaryBtn"
+        class="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-zinc-100 transition hover:bg-white/10"
+      >
+        Preview
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary Preview Modal -->
+  <div
+    id="summaryModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="summaryModalTitle"
+  >
+    <div class="glass-card w-full max-w-lg rounded-2xl p-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 id="summaryModalTitle" class="text-lg font-bold text-white">Shareable Summary</h2>
+        <button
+          type="button"
+          id="closeSummaryBtn"
+          class="rounded-lg px-2 py-1 text-sm text-zinc-400 hover:bg-white/10 hover:text-white"
+        >
+          Close
+        </button>
+      </div>
+      <textarea
+        id="summaryTextarea"
+        readonly
+        rows="12"
+        class="w-full rounded-xl border border-white/10 bg-black/50 p-3 font-mono text-xs leading-relaxed text-zinc-200 outline-none"
+      ></textarea>
+      <div class="mt-4 flex gap-2">
+        <button
+          type="button"
+          id="modalCopyBtn"
+          class="flex-1 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-400"
+        >
+          Copy Text
+        </button>
+        <button
+          type="button"
+          id="closeSummaryBtn2"
+          class="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-zinc-200 hover:bg-white/10"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div
+    id="resetModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="resetModalTitle"
+  >
+    <div class="glass-card w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <h2 id="resetModalTitle" class="text-lg font-bold text-white">Clear all entries?</h2>
+      <p class="mt-1.5 text-sm text-zinc-400">
+        This will erase your name and every friend you entered so far.
+      </p>
+      <div class="mt-5 flex gap-2">
+        <button
+          type="button"
+          id="cancelResetBtn"
+          class="flex-1 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-zinc-200 hover:bg-white/10"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          id="confirmResetBtn"
+          class="flex-1 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-500"
+        >
+          Clear All
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div
+    id="toast"
+    class="pointer-events-none fixed bottom-20 left-1/2 z-50 hidden -translate-x-1/2 rounded-full border border-rose-400/30 bg-zinc-900/95 px-4 py-2 text-xs font-semibold text-white shadow-lg"
+  ></div>
+
+  <script>
+    const STORAGE_KEY = 'scandal_scavenger_hunt_v1';
+
+    const PROMPTS = [
+      {
+        id: 1,
+        text: 'Find someone who has a second Instagram account (not business account)',
+        tag: 'Instagram',
+      },
+      {
+        id: 2,
+        text: 'Find someone who has a romantic book on their phone.',
+        tag: 'Spicy',
+        bonusLabel: '+1 if the book has a sex scene lol',
+      },
+      {
+        id: 3,
+        text: 'Find someone who follows a male model',
+        tag: 'Following',
+      },
+      {
+        id: 4,
+        text: 'Find someone who has an AI generated photo of themselves on the phone',
+        tag: 'Camera Roll',
+      },
+      {
+        id: 5,
+        text: 'Find someone who has a workout, running, or yoga app installed on their phone (not watch app)',
+        tag: 'Apps',
+      },
+      {
+        id: 6,
+        text: 'Find someone whose battery is at 10% or lower right now',
+        tag: 'Live Check',
+      },
+      {
+        id: 7,
+        text: 'Find someone who has a horoscope, tarot, or birth-chart app on their home screen.',
+        tag: 'Apps',
+      },
+      {
+        id: 8,
+        text: 'Find someone who has a draft Instagram post from personal account',
+        tag: 'Instagram',
+      },
+      {
+        id: 9,
+        text: 'Find someone who has a blocked user on their Instagram account',
+        tag: 'Drama',
+      },
+      {
+        id: 10,
+        text: 'Find someone who has more than 90 unread WhatsApp messages',
+        tag: 'Chaos',
+      },
+      {
+        id: 11,
+        text: "Find someone who has slid into a celebrity's or influencer's DMs (even if it went unanswered)",
+        tag: 'Bold',
+      },
+      {
+        id: 12,
+        text: 'Find someone who has a bathroom mirror selfie.',
+        tag: 'Camera Roll',
+      },
+      {
+        id: 13,
+        text: 'Find someone who added someone here to their LinkedIn or Instagram today, or Googled someone after looking at the guest list.',
+        tag: 'Party',
+      },
+      {
+        id: 14,
+        text: 'Find someone who has lied in a text message within the last 48 hours and still has the proof on their phone',
+        tag: 'Scandal',
+      },
+      {
+        id: 15,
+        text: 'Find someone who has a screenshot of a text conversation in their camera roll that they sent to someone else for gossip or advice.',
+        tag: 'Gossip',
+      },
+    ];
+
+    function defaultState() {
+      return {
+        playerName: '',
+        entries: {}, // { [id]: { name: '', bonus: false, note: '' } }
+        filter: 'all',
+        celebratedComplete: false,
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaultState(),
+          ...parsed,
+          entries: parsed && typeof parsed.entries === 'object' ? parsed.entries : {},
+        };
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    let state = loadState();
+    let toastTimer = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Storage unavailable; keep in-memory state
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.remove('toast-enter');
+      void toast.offsetWidth;
+      toast.classList.add('toast-enter');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    function getEntry(id) {
+      if (!state.entries[id]) {
+        state.entries[id] = { name: '', bonus: false };
+      }
+      return state.entries[id];
+    }
+
+    function computeStats() {
+      let found = 0;
+      let score = 0;
+      for (const p of PROMPTS) {
+        const e = state.entries[p.id];
+        const hasName = e && typeof e.name === 'string' && e.name.trim().length > 0;
+        if (hasName) {
+          found += 1;
+          score += 1;
+          if (p.bonusLabel && e.bonus) {
+            score += 1;
+          }
+        }
+      }
+      return { found, remaining: PROMPTS.length - found, score };
+    }
+
+    function updateHeaderStats() {
+      const { found, remaining, score } = computeStats();
+      document.getElementById('scoreDisplay').textContent = String(score);
+      document.getElementById('foundCount').textContent = String(found);
+      document.getElementById('remainingBadge').textContent = String(remaining);
+      document.getElementById('foundBadge').textContent = String(found);
+      const pct = Math.round((found / PROMPTS.length) * 100);
+      document.getElementById('progressBar').style.width = `${pct}%`;
+
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        const isActive = btn.dataset.filter === state.filter;
+        btn.classList.toggle('bg-rose-500', isActive);
+        btn.classList.toggle('text-white', isActive);
+        btn.classList.toggle('bg-white/5', !isActive);
+        btn.classList.toggle('text-zinc-300', !isActive);
+      });
+
+      if (found === PROMPTS.length && !state.celebratedComplete) {
+        state.celebratedComplete = true;
+        saveState();
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 90, spread: 70, origin: { y: 0.65 } });
+        }
+        showToast('All 15 found! You win the gossip crown.');
+      } else if (found < PROMPTS.length) {
+        state.celebratedComplete = false;
+      }
+    }
+
+    function renderPrompts() {
+      const list = document.getElementById('promptsList');
+      const emptyState = document.getElementById('emptyState');
+      const emptyStateText = document.getElementById('emptyStateText');
+      list.innerHTML = '';
+
+      const visible = PROMPTS.filter((p) => {
+        const e = state.entries[p.id];
+        const hasName = e && e.name && e.name.trim().length > 0;
+        if (state.filter === 'found') return hasName;
+        if (state.filter === 'remaining') return !hasName;
+        return true;
+      });
+
+      if (visible.length === 0) {
+        emptyState.classList.remove('hidden');
+        emptyStateText.textContent =
+          state.filter === 'found'
+            ? 'No matches entered yet. Go get the tea!'
+            : 'You found everyone — hit Copy Results below!';
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      visible.forEach((p) => {
+        const entry = getEntry(p.id);
+        const isFound = entry.name.trim().length > 0;
+
+        const card = document.createElement('article');
+        card.className = `glass-card rounded-2xl p-4 transition duration-200 sm:p-5 ${isFound ? 'is-found' : ''}`;
+        card.dataset.id = String(p.id);
+
+        const topRow = document.createElement('div');
+        topRow.className = 'mb-2.5 flex items-start justify-between gap-3';
+
+        const left = document.createElement('div');
+        left.className = 'flex items-start gap-3';
+
+        const numBadge = document.createElement('span');
+        numBadge.className = `mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+          isFound ? 'bg-rose-500 text-white' : 'bg-white/10 text-zinc-300'
+        }`;
+        numBadge.textContent = isFound ? '✓' : String(p.id);
+
+        const promptText = document.createElement('p');
+        promptText.className = 'text-sm font-medium leading-snug text-zinc-100 sm:text-[15px]';
+        promptText.textContent = p.text;
+
+        left.appendChild(numBadge);
+        left.appendChild(promptText);
+
+        const tag = document.createElement('span');
+        tag.className = 'shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300';
+        tag.textContent = p.tag;
+
+        topRow.appendChild(left);
+        topRow.appendChild(tag);
+        card.appendChild(topRow);
+
+        const inputWrap = document.createElement('div');
+        inputWrap.className = 'mt-3 flex items-center gap-2 pl-9';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = entry.name;
+        input.placeholder = 'Enter name of who you found...';
+        input.setAttribute('aria-label', `Name for prompt ${p.id}`);
+        input.className =
+          'w-full rounded-xl border border-white/10 bg-black/45 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-500/20';
+
+        input.addEventListener('input', (ev) => {
+          const val = ev.target.value;
+          const cur = getEntry(p.id);
+          cur.name = val;
+          const nowFound = val.trim().length > 0;
+          card.classList.toggle('is-found', nowFound);
+          numBadge.className = `mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+            nowFound ? 'bg-rose-500 text-white' : 'bg-white/10 text-zinc-300'
+          }`;
+          numBadge.textContent = nowFound ? '✓' : String(p.id);
+          clearBtn.classList.toggle('hidden', !val);
+          saveState();
+          updateHeaderStats();
+        });
+
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.textContent = '×';
+        clearBtn.title = 'Clear name';
+        clearBtn.setAttribute('aria-label', `Clear name for prompt ${p.id}`);
+        clearBtn.className = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-lg text-zinc-400 transition hover:bg-white/10 hover:text-white ${
+          entry.name ? '' : 'hidden'
+        }`;
+        clearBtn.addEventListener('click', () => {
+          const cur = getEntry(p.id);
+          cur.name = '';
+          cur.bonus = false;
+          saveState();
+          renderPrompts();
+          updateHeaderStats();
+        });
+
+        inputWrap.appendChild(input);
+        inputWrap.appendChild(clearBtn);
+        card.appendChild(inputWrap);
+
+        if (p.bonusLabel) {
+          const bonusRow = document.createElement('label');
+          bonusRow.className = 'mt-2.5 flex cursor-pointer items-center gap-2 pl-9 text-xs text-rose-300';
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = Boolean(entry.bonus);
+          checkbox.className = 'h-4 w-4 rounded border-white/20 bg-black/50 accent-rose-500';
+          checkbox.addEventListener('change', (ev) => {
+            const cur = getEntry(p.id);
+            cur.bonus = ev.target.checked;
+            saveState();
+            updateHeaderStats();
+          });
+
+          const bonusText = document.createElement('span');
+          bonusText.textContent = p.bonusLabel;
+
+          bonusRow.appendChild(checkbox);
+          bonusRow.appendChild(bonusText);
+          card.appendChild(bonusRow);
+        }
+
+        list.appendChild(card);
+      });
+    }
+
+    function buildSummaryText() {
+      const { found, score } = computeStats();
+      const player = state.playerName.trim() || 'Anonymous';
+      const lines = [
+        `Caught on Your Phone — ${player}'s Answers`,
+        `Score: ${score} pts (${found}/${PROMPTS.length} found)`,
+        '',
+      ];
+      PROMPTS.forEach((p) => {
+        const e = state.entries[p.id];
+        const name = e && e.name ? e.name.trim() : '';
+        const bonus = p.bonusLabel && e && e.bonus && name ? ' (+1 bonus!)' : '';
+        lines.push(`${p.id}. ${p.text}`);
+        lines.push(`   → ${name || '—'}${bonus}`);
+      });
+      return lines.join('\n');
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => showToast('Copied! Ready to paste in your group chat.'))
+          .catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied! Ready to paste in your group chat.');
+      } catch (e) {
+        showToast('Could not copy automatically — open Preview to copy.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // Wire up controls
+    const playerInput = document.getElementById('playerName');
+    playerInput.value = state.playerName;
+    playerInput.addEventListener('input', (ev) => {
+      state.playerName = ev.target.value;
+      saveState();
+    });
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter;
+        saveState();
+        updateHeaderStats();
+        renderPrompts();
+      });
+    });
+
+    document.getElementById('copyResultsBtn').addEventListener('click', () => {
+      copyTextToClipboard(buildSummaryText());
+    });
+
+    const summaryModal = document.getElementById('summaryModal');
+    const summaryTextarea = document.getElementById('summaryTextarea');
+    function openSummary() {
+      summaryTextarea.value = buildSummaryText();
+      summaryModal.classList.remove('hidden');
+      summaryModal.classList.add('flex');
+    }
+    function closeSummary() {
+      summaryModal.classList.add('hidden');
+      summaryModal.classList.remove('flex');
+    }
+    document.getElementById('summaryBtn').addEventListener('click', openSummary);
+    document.getElementById('closeSummaryBtn').addEventListener('click', closeSummary);
+    document.getElementById('closeSummaryBtn2').addEventListener('click', closeSummary);
+    document.getElementById('modalCopyBtn').addEventListener('click', () => {
+      copyTextToClipboard(summaryTextarea.value);
+    });
+    summaryModal.addEventListener('click', (ev) => {
+      if (ev.target === summaryModal) closeSummary();
+    });
+
+    const resetModal = document.getElementById('resetModal');
+    function openReset() {
+      resetModal.classList.remove('hidden');
+      resetModal.classList.add('flex');
+    }
+    function closeReset() {
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    }
+    document.getElementById('openResetBtn').addEventListener('click', openReset);
+    document.getElementById('cancelResetBtn').addEventListener('click', closeReset);
+    document.getElementById('confirmResetBtn').addEventListener('click', () => {
+      state = defaultState();
+      playerInput.value = '';
+      saveState();
+      updateHeaderStats();
+      renderPrompts();
+      closeReset();
+      showToast('Cleared all entries.');
+    });
+    resetModal.addEventListener('click', (ev) => {
+      if (ev.target === resetModal) closeReset();
+    });
+
+    // Init
+    updateHeaderStats();
+    renderPrompts();
+  </script>
+</body>
+</html>
